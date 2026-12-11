@@ -5,21 +5,22 @@
 # Target: QEMU x86_64 PC (qemu-system-x86_64 -machine q35 -cpu max)
 #
 # Devices are virtio over PCI (q35 has no virtio-mmio):
-#   config:   -drive file=<config>.qnx6fs,if=none,format=raw,readonly=on,id=cfg
+#   config:   -drive file=config.qnx6fs,if=none,format=raw,readonly=on,id=cfg
 #             -device virtio-blk-pci,drive=cfg
 #   network:  -netdev user,id=net0 -device virtio-net-pci,netdev=net0
 #
 # The first virtio disk (/dev/hd0), if present, is mounted read-only on /config.
-# vtnet0 is found on the PCI bus. No address, route or DHCP is configured:
-# set it up by hand (ifconfig, route).
+# vtnet0 is found on the PCI bus. /usr/bin/setup_network.sh sets it to
+# 10.0.0.<N>/24, where N is the last digit of its MAC address (node<N>): give
+# each node its own MAC with -device virtio-net-pci,...,mac=52:54:00:00:00:0<N>.
 #
 # Example (exit with Ctrl-A x; -cpu max is needed, QEMU's default CPU model is
 # too old for QNX 8.0):
 #   qemu-system-x86_64 -machine q35 -cpu max -m 1G -nographic \
 #       -kernel build/x86_64/images/qnot_test_ifs.ifs \
-#       -drive file=build/x86_64/images/config_1.qnx6fs,if=none,format=raw,readonly=on,id=cfg \
+#       -drive file=build/x86_64/images/config.qnx6fs,if=none,format=raw,readonly=on,id=cfg \
 #       -device virtio-blk-pci,drive=cfg \
-#       -netdev user,id=net0 -device virtio-net-pci,netdev=net0
+#       -netdev user,id=net0 -device virtio-net-pci,netdev=net0,mac=52:54:00:00:00:01
 #
 ###############################################################################
 

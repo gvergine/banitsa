@@ -8,3 +8,5 @@ banitsa_image_uses(qnot_test_ifs periscope-qnx qnx-fs-9p)
 
 # Minimal boot image plus its configuration partition.
 banitsa_image_group(minimal minimal_ifs config)
+
+banitsa_image_group(qnot qnot_test_ifs config)

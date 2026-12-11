@@ -5,22 +5,23 @@
 # Target: QEMU AArch64 'virt' machine (qemu-system-aarch64 -machine virt)
 #
 # Devices are virtio-mmio (no PCI):
-#   config:   -drive file=<config>.qnx6fs,if=none,format=raw,readonly=on,id=cfg
+#   config:   -drive file=config.qnx6fs,if=none,format=raw,readonly=on,id=cfg
 #             -device virtio-blk-device,drive=cfg
 #   network:  -netdev user,id=net0 -device virtio-net-device,netdev=net0
 #
 # The config disk must be the FIRST virtio device on the QEMU command line:
 # QEMU gives it the last virtio-mmio slot (0x0a003e00, SPI 47 = IRQ 79), which
 # is where devb-virtio looks. If present, it is mounted read-only on /config.
-# vtnet0 is found through the FDT. No address, route or DHCP is configured:
-# set it up by hand (ifconfig, route).
+# vtnet0 is found through the FDT. /usr/bin/setup_network.sh sets it to
+# 10.0.0.<N>/24, where N is the last digit of its MAC address (node<N>): give
+# each node its own MAC with -device virtio-net-device,...,mac=52:54:00:00:00:0<N>.
 #
 # Example (exit with Ctrl-A x):
 #   qemu-system-aarch64 -machine virt -cpu cortex-a57 -m 1G -nographic \
 #       -kernel build/aarch64le/images/qnot_test_ifs.ifs \
-#       -drive file=build/aarch64le/images/config_1.qnx6fs,if=none,format=raw,readonly=on,id=cfg \
+#       -drive file=build/aarch64le/images/config.qnx6fs,if=none,format=raw,readonly=on,id=cfg \
 #       -device virtio-blk-device,drive=cfg \
-#       -netdev user,id=net0 -device virtio-net-device,netdev=net0
+#       -netdev user,id=net0 -device virtio-net-device,netdev=net0,mac=52:54:00:00:00:01
 #
 ###############################################################################
 
@@ -60,11 +61,7 @@
     devb-virtio virtio smem=0x0a003e00,irq=79 &
     ksh -c "if waitfor /dev/hd0 5 2>/dev/null; then mount -t qnx6 -r /dev/hd0 /config && echo /config mounted; else echo no configuration disk; fi"
 
-    # Networking: io-sock with the virtio-net MMIO driver (devices from the FDT).
-    # vtnet0 is left unconfigured.
-    display_msg Starting networking...
-    io-sock -m fdt -d vtnet_mmio &
-    waitfor /dev/socket 10
+    /usr/bin/setup_network.sh
 
     [+session] /bin/sh &
 }
@@ -152,3 +149,19 @@ openssl-3 tags=*
 /usr/lib/libperiscope.so=libperiscope.so
 [perms=0755] /usr/sbin/periscoped=periscoped
 [perms=0755] /usr/sbin/fs-9p=fs-9p
+
+
+[perms=0755] /usr/bin/setup_network.sh = {
+    #!/bin/sh
+    # io-sock with the virtio-net MMIO driver (devices from the FDT)
+    io-sock -m fdt -d vtnet_mmio &
+    waitfor /dev/socket 10
+
+    set -- $(ifconfig vtnet0 | grep ether); mac=$2
+    last_digit_mac=$\{mac#$\{mac%?\}\}
+    node_name=node$\{last_digit_mac\}
+
+    echo "Setting up network for $\{node_name\}..."
+
+    ifconfig vtnet0 10.0.0.$\{last_digit_mac\}/24 up
+}
