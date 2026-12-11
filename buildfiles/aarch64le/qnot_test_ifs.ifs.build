@@ -63,6 +63,9 @@
 
     /usr/bin/setup_network.sh
 
+    # qnot: /net lists the other nodes (logs peers on the console)
+    qnotd -o if=vtnet0 &
+
     [+session] /bin/sh &
 }
 
@@ -150,6 +153,10 @@ openssl-3 tags=*
 # third_party (found in build/<arch>/stage via MKIFS_PATH; not started)
 /usr/lib/libperiscope.so=libperiscope.so
 [perms=0755] /usr/sbin/periscoped=periscoped
+
+# qnot (started above, after the network)
+[perms=0755] /usr/sbin/qnotd=qnotd
+/lib/dll/qnot-tcp.so=qnot-tcp.so
 [perms=0755] /usr/sbin/fs-9p=fs-9p
 
 
