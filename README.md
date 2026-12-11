@@ -254,3 +254,12 @@ buildfiles/
   */images.cmake        optional image settings (submodules used, groups)
 third_party/            git submodules
 ```
+
+## License
+
+Copyright 2026 Giovanni Vergine
+
+Licensed under the Apache License, Version 2.0; see [LICENSE](LICENSE).
+
+The submodules in `third_party/` have their own licenses. QNX SDP is not part
+of this repository and is subject to its own license terms.
