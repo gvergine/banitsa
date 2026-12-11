@@ -64,11 +64,7 @@
     devb-virtio &
     ksh -c "if waitfor /dev/hd0 5 2>/dev/null; then mount -t qnx6 -r /dev/hd0 /config && echo /config mounted; else echo no configuration disk; fi"
 
-    # Networking: io-sock with the virtio-net PCI driver.
-    # vtnet0 is left unconfigured.
-    display_msg Starting networking...
-    io-sock -m pci -d vtnet_pci &
-    waitfor /dev/socket 10
+    /usr/bin/setup_network.sh
 
     [+session] /bin/sh &
 }
@@ -173,3 +169,20 @@ openssl-3 tags=*
 # fs-9p is not here: qnx-fs-9p supports only aarch64le.
 /usr/lib/libperiscope.so=libperiscope.so
 [perms=0755] /usr/sbin/periscoped=periscoped
+
+
+[perms=0755] /usr/bin/setup_network.sh = {
+    #!/bin/sh
+    io-sock -m pci -d vtnet_pci &
+    waitfor /dev/socket 10
+
+
+    set -- $(ifconfig vtnet0 | grep ether); mac=$2
+    last_digit_mac=$\{mac#$\{mac%?\}\}
+    node_name=node$\{last_digit_mac\}
+
+    echo "Setting up network for $\{node_name\}..."
+
+    ifconfig vtnet0 10.0.0.$\{last_digit_mac\}/24 up
+
+}
