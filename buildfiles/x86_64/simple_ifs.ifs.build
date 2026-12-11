@@ -4,6 +4,11 @@
 #
 # Target: QEMU x86_64 PC (qemu-system-x86_64 -machine q35)
 #
+# Run (exit with Ctrl-A x). -cpu max is needed: QEMU's default CPU model is
+# too old for QNX 8.0, and the image hangs silently after the BIOS.
+#   qemu-system-x86_64 -machine q35 -cpu max -m 1G -nographic \
+#       -kernel build/x86_64/images/simple_ifs.ifs
+#
 ###############################################################################
 
 # QEMU loads a multiboot '-kernel' image

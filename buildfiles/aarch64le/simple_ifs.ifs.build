@@ -4,6 +4,10 @@
 #
 # Target: QEMU AArch64 'virt' machine (qemu-system-aarch64 -machine virt)
 #
+# Run (exit with Ctrl-A x):
+#   qemu-system-aarch64 -machine virt -cpu cortex-a57 -m 1G -nographic \
+#       -kernel build/aarch64le/images/simple_ifs.ifs
+#
 ###############################################################################
 
 # QEMU loads a raw '-kernel' image on 'virt' at RAM base (0x40000000) + 0x80000

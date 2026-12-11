@@ -4,3 +4,6 @@
 
 # Configuration files only: no submodule.
 banitsa_image_uses(config)
+banitsa_image_uses(config_1)
+banitsa_image_uses(config_2)
+banitsa_image_uses(config_3)

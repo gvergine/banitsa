@@ -23,19 +23,9 @@ cmake --preset aarch64le
 cmake --build --preset aarch64le
 ```
 
-The images end up in `build/aarch64le/images/`.
-
-To try `simple_ifs` in QEMU (exit with `Ctrl-A x`):
-
-```sh
-# aarch64le
-qemu-system-aarch64 -machine virt -cpu cortex-a57 -m 1G -nographic \
-    -kernel build/aarch64le/images/simple_ifs.ifs
-
-# x86_64 (needs -cpu max: QEMU's default CPU model is too old for QNX 8.0)
-qemu-system-x86_64 -machine q35 -cpu max -m 1G -nographic \
-    -kernel build/x86_64/images/simple_ifs.ifs
-```
+The images end up in `build/aarch64le/images/`. How to run an image (for
+example the QEMU command line) is described in the comment at the top of its
+buildfile.
 
 ## Architectures
 
@@ -83,9 +73,9 @@ names such as `image-<name>`:
 These are configure errors, so a buildfile is never ignored or silently
 replaced:
 
-- a `*.build` file with any other name, such as `config.build`,
+- a `*.build` file with any other name, such as `data.build`,
 - two buildfiles in the same folder with the same `<name>`, such as
-  `config.ifs.build` and `config.qnx6fs.build`,
+  `data.ifs.build` and `data.qnx6fs.build`,
 - a `buildfiles/<arch>/` buildfile with the same `<name>` as a
   `buildfiles/common/` one, but a different suffix.
 
@@ -109,17 +99,24 @@ QNX6 buildfiles with:
 [search=${MKIFS_PATH}]
 ```
 
-### Available images
+### Common buildfiles
 
-| Buildfile                          | Output           | Contents |
-|------------------------------------|------------------|----------|
-| `common/config.qnx6fs.build`       | `config.qnx6fs`  | QNX6 filesystem with architecture-independent configuration files only (`/config.txt`) |
-| `aarch64le/minimal_ifs.ifs.build`  | `minimal_ifs.ifs`| QEMU `virt` boot image, SDP files only |
-| `aarch64le/simple_ifs.ifs.build`   | `simple_ifs.ifs` | as `minimal_ifs`, plus `periscoped`, `fs-9p` and `libperiscope.so` (not started) |
-| `x86_64/minimal_ifs.ifs.build`     | `minimal_ifs.ifs`| QEMU x86_64 PC (multiboot) boot image, SDP files only |
-| `x86_64/simple_ifs.ifs.build`      | `simple_ifs.ifs` | as `minimal_ifs`, plus `periscoped` and `libperiscope.so` (not started); no `fs-9p`, which supports only aarch64le |
+A buildfile in `buildfiles/common/` is built for every architecture, into each
+`build/<arch>/images/`. Since files are found by name through `MKIFS_PATH`, each
+architecture gets its own binaries and libraries. This works when the
+buildfile:
 
-Every architecture builds `config.qnx6fs`, in its own `build/<arch>/images/`.
+- refers to files by name only, never by a path such as
+  `${QNX_TARGET}/aarch64le/...`,
+- lists only files that exist for every architecture (SDP files and
+  submodules),
+- contains nothing machine-specific. Boot images normally do: the `[virtual=…]`
+  line, the startup program, the load address and the drivers with their
+  addresses. They belong in `buildfiles/<arch>/`, and filesystem images holding
+  data are the natural fit for `common/`.
+
+Start each buildfile with a comment saying what the image is for and how to
+run it.
 
 ### Build targets
 
@@ -133,13 +130,11 @@ Build a single image (its submodules are built first, see
 [Image settings](#image-settings)):
 
 ```sh
-cmake --build --preset aarch64le --target image-simple_ifs   # images/simple_ifs.ifs
-cmake --build --preset aarch64le --target image-minimal_ifs  # images/minimal_ifs.ifs
-cmake --build --preset aarch64le --target image-config       # images/config.qnx6fs
+cmake --build --preset <arch> --target image-<name>
 ```
 
 `--target` accepts several targets:
-`--target image-minimal_ifs image-config`.
+`--target image-<name1> image-<name2>`.
 
 ### Image settings
 
@@ -147,15 +142,18 @@ Per-image settings go in `buildfiles/<arch>/images.cmake`, or in
 `buildfiles/common/images.cmake` for every architecture. Both files are
 optional.
 
+For example, with a filesystem image `data` in `buildfiles/common/` and a boot
+image `boot` in `buildfiles/<arch>/` that takes files from the submodules `foo`
+and `bar`:
+
 ```cmake
 # buildfiles/common/images.cmake
-banitsa_image_uses(config)
+banitsa_image_uses(data)
 
-# buildfiles/aarch64le/images.cmake
-banitsa_image_uses(simple_ifs periscope-qnx qnx-fs-9p)
-banitsa_image_uses(minimal_ifs)
+# buildfiles/<arch>/images.cmake
+banitsa_image_uses(boot foo bar)
 
-banitsa_image_group(minimal minimal_ifs config)
+banitsa_image_group(system boot data)
 ```
 
 Settings for an image in `buildfiles/common/` belong in
@@ -169,7 +167,7 @@ takes files from. `banitsa_image_uses(<image> [<submodule>...])` tells it:
 
 - `image-<image>` builds and installs only the submodules listed, then makes
   the image.
-- With no submodules listed (`banitsa_image_uses(config)`), no submodule is
+- With no submodules listed (`banitsa_image_uses(data)`), no submodule is
   built.
 - An image without `banitsa_image_uses()` depends on **every** submodule.
 
@@ -181,18 +179,18 @@ These are configure errors:
 
 - an image with no buildfile for the current architecture,
 - a submodule that does not exist,
-- a submodule that is skipped for this architecture (such as `qnx-fs-9p` on
-  `x86_64`),
+- a submodule that is skipped for this architecture
+  (`BANITSA_TP_<name>_SKIP`),
 - declaring the same image twice.
 
 #### Image groups
 
 `banitsa_image_group(<group> <image>...)` creates the target `group-<group>`,
-which builds exactly those images. The example above creates `group-minimal`,
-which builds `minimal_ifs.ifs` and `config.qnx6fs` and nothing else:
+which builds exactly those images. The example above creates `group-system`,
+which builds `boot.ifs` and `data.qnx6fs` and nothing else:
 
 ```sh
-cmake --build --preset aarch64le --target group-minimal
+cmake --build --preset <arch> --target group-system
 ```
 
 An image can be in several groups. A group that names an image with no
@@ -201,7 +199,7 @@ buildfile for the current architecture is a configure error.
 ### Options
 
 Pass them with `-D` when configuring, e.g.
-`cmake --preset aarch64le -DBANITSA_IMAGES="simple_ifs"`.
+`cmake --preset <arch> -DBANITSA_IMAGES="<name1>;<name2>"`.
 
 | Variable                 | Default | Meaning                                                |
 |--------------------------|---------|--------------------------------------------------------|
