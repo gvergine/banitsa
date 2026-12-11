@@ -60,6 +60,11 @@
     pci-server &
     waitfor /dev/pci 10
 
+    # inotify, used by tail -f. Must run before the disk driver, which connects to
+    # it. Works on disk filesystems, not in /tmp (/dev/shmem)
+    fsevmgr &
+    waitfor /dev/fsnotify 5
+
     # Configuration disk: first virtio-blk device, mounted read-only on /config
     display_msg Mounting configuration disk...
     devb-virtio &
@@ -142,6 +147,7 @@ hostname
 # drivers
 devb-virtio
 devc-ser8250
+fsevmgr
 io-sock
 pci-server
 pipe
