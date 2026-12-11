@@ -68,7 +68,7 @@
     /usr/bin/setup_network.sh
 
     # qnot: /net lists the other nodes (logs peers on the console)
-    qnotd -o if=vtnet0 &
+    /usr/sbin/qnotd -o if=vtnet0 &
 
     [+session] /bin/sh &
 }
