@@ -127,12 +127,14 @@ waitfor
 
 # networking tools
 arp
+if_up
 ifconfig
 netstat
 ping
 route
 sysctl
 traceroute
+hostname
 
 # drivers
 devb-virtio
@@ -173,17 +175,29 @@ openssl-3 tags=*
 
 
 [perms=0755] /usr/bin/setup_network.sh = {
-    #!/bin/sh
-    io-sock -m pci -d vtnet_pci &
-    waitfor /dev/socket 10
+#!/bin/sh
+# Start networking, then name the node and set its address from the last
+# digit of vtnet0's MAC address: ...:0N -> hostname nodeN, 10.0.0.N/24.
+# (No indentation in this file: "#!/bin/sh" must be the first characters.)
 
+# io-sock with the virtio-net PCI driver
+io-sock -m pci -d vtnet_pci &
+waitfor /dev/socket 10
 
-    set -- $(ifconfig vtnet0 | grep ether); mac=$2
-    last_digit_mac=$\{mac#$\{mac%?\}\}
-    node_name=node$\{last_digit_mac\}
+# /dev/socket appears as soon as io-sock is up, but the driver attaches
+# vtnet0 a little later: wait until it is present (if_up default: 5 s).
+if_up -p vtnet0 || exit 1
 
-    echo "Setting up network for $\{node_name\}..."
+set -- $(ifconfig vtnet0 | grep ether); mac=$2
+last_digit_mac=$\{mac#$\{mac%?\}\}
+case $last_digit_mac in
+[1-9]) ;;
+*)  echo "setup_network: MAC '$mac' must end in 1-9" >&2
+    exit 1 ;;
+esac
+node_name=node$last_digit_mac
 
-    ifconfig vtnet0 10.0.0.$\{last_digit_mac\}/24 up
-
+echo "Setting up network for $node_name..."
+hostname $node_name
+ifconfig vtnet0 10.0.0.$last_digit_mac/24 up
 }
