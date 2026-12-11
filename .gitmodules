@@ -4,3 +4,6 @@
 [submodule "third_party/qnx-fs-9p"]
 	path = third_party/qnx-fs-9p
 	url = https://github.com/gvergine/qnx-fs-9p
+[submodule "third_party/qnot"]
+	path = third_party/qnot
+	url = https://github.com/gvergine/qnot

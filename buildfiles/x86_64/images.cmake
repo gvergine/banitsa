@@ -4,7 +4,7 @@
 
 banitsa_image_uses(simple_ifs periscope-qnx)
 banitsa_image_uses(minimal_ifs)
-banitsa_image_uses(qnot_test_ifs periscope-qnx)
+banitsa_image_uses(qnot_test_ifs periscope-qnx qnot)
 
 # Minimal boot image plus its configuration partition.
 banitsa_image_group(minimal minimal_ifs config)
