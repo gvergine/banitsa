@@ -1,0 +1,66 @@
+###############################################################################
+#
+# Example image built based on minimal configuration from QNX
+#
+# Target: QEMU x86_64 PC (qemu-system-x86_64 -machine q35)
+#
+###############################################################################
+
+# QEMU loads a multiboot '-kernel' image
+[virtual=x86_64,multiboot] boot = {
+    # Generic x86 startup; -D sends its debug output to COM1 (8250 at 0x3f8)
+    startup-x86 -v -D 8250.3f8.115200
+    PATH=/proc/boot
+    LD_LIBRARY_PATH=/proc/boot
+    procnto-smp-instr
+}
+
+[+script] startup-script = {
+    display_msg Welcome to QNX OS 8.0! 
+    # These env variables get inherited by all programs which follow
+    SYSNAME=nto
+    TERM=qansi
+    PATH=/proc/boot:/usr/sbin
+    LD_LIBRARY_PATH=/proc/boot:/usr/lib
+    # 16550 UART COM1: I/O port 0x3f8, IRQ 4
+    devc-ser8250 -e -b115200 0x3f8,4 &
+    reopen /dev/ser1
+    [+session] /bin/sh &
+}
+
+# shared libraries
+/usr/lib/ldqnx-64.so.2=ldqnx-64.so.2
+libc.so
+libfsnotify.so.1
+libgcc_s.so.1
+libm.so
+libsecpol.so.1
+libsocket.so.4
+libtracelog.so.1
+libz.so
+
+# tools
+ksh
+pidin
+shutdown
+toybox
+
+# drivers
+devc-ser8250
+
+# third_party (found in build/<arch>/stage via MKIFS_PATH; not started)
+# fs-9p is not here: qnx-fs-9p supports only aarch64le.
+/usr/lib/libperiscope.so=libperiscope.so
+[perms=0755] /usr/sbin/periscoped=periscoped
+
+# links
+[type=link] /bin/sh=/proc/boot/ksh
+[type=link] /tmp=/dev/shmem
+[type=link] cat=toybox
+[type=link] chmod=toybox
+[type=link] dd=toybox
+[type=link] echo=toybox
+[type=link] grep=toybox 
+[type=link] ln=toybox
+[type=link] ls=toybox
+[type=link] rm=toybox

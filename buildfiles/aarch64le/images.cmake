@@ -4,7 +4,6 @@
 
 banitsa_image_uses(simple_ifs periscope-qnx qnx-fs-9p)
 banitsa_image_uses(minimal_ifs)
-banitsa_image_uses(config)
 
 # Minimal boot image plus its configuration partition.
 banitsa_image_group(minimal minimal_ifs config)

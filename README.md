@@ -25,11 +25,16 @@ cmake --build --preset aarch64le
 
 The images end up in `build/aarch64le/images/`.
 
-To try `simple_ifs` in QEMU:
+To try `simple_ifs` in QEMU (exit with `Ctrl-A x`):
 
 ```sh
+# aarch64le
 qemu-system-aarch64 -machine virt -cpu cortex-a57 -m 1G -nographic \
     -kernel build/aarch64le/images/simple_ifs.ifs
+
+# x86_64 (needs -cpu max: QEMU's default CPU model is too old for QNX 8.0)
+qemu-system-x86_64 -machine q35 -cpu max -m 1G -nographic \
+    -kernel build/x86_64/images/simple_ifs.ifs
 ```
 
 ## Architectures
@@ -47,9 +52,6 @@ build/<arch>/
 ```
 
 Available presets: `aarch64le`, `x86_64`.
-
-`buildfiles/x86_64/` is still empty, so for now the `x86_64` preset builds
-only the submodules and any buildfiles in `buildfiles/common/`.
 
 ### Adding an architecture
 
@@ -107,13 +109,17 @@ QNX6 buildfiles with:
 [search=${MKIFS_PATH}]
 ```
 
-### Images for aarch64le
+### Available images
 
-| Buildfile                  | Output             | Contents                                    |
-|----------------------------|--------------------|---------------------------------------------|
-| `simple_ifs.ifs.build`     | `simple_ifs.ifs`   | QEMU `virt` boot image, with `periscoped`, `fs-9p` and `libperiscope.so` (not started) |
-| `minimal_ifs.ifs.build`    | `minimal_ifs.ifs`  | QEMU `virt` boot image, SDP files only      |
-| `config.qnx6fs.build`      | `config.qnx6fs`    | QNX6 filesystem holding `/config.txt`       |
+| Buildfile                          | Output           | Contents |
+|------------------------------------|------------------|----------|
+| `common/config.qnx6fs.build`       | `config.qnx6fs`  | QNX6 filesystem with architecture-independent configuration files only (`/config.txt`) |
+| `aarch64le/minimal_ifs.ifs.build`  | `minimal_ifs.ifs`| QEMU `virt` boot image, SDP files only |
+| `aarch64le/simple_ifs.ifs.build`   | `simple_ifs.ifs` | as `minimal_ifs`, plus `periscoped`, `fs-9p` and `libperiscope.so` (not started) |
+| `x86_64/minimal_ifs.ifs.build`     | `minimal_ifs.ifs`| QEMU x86_64 PC (multiboot) boot image, SDP files only |
+| `x86_64/simple_ifs.ifs.build`      | `simple_ifs.ifs` | as `minimal_ifs`, plus `periscoped` and `libperiscope.so` (not started); no `fs-9p`, which supports only aarch64le |
+
+Every architecture builds `config.qnx6fs`, in its own `build/<arch>/images/`.
 
 ### Build targets
 
@@ -142,13 +148,19 @@ Per-image settings go in `buildfiles/<arch>/images.cmake`, or in
 optional.
 
 ```cmake
+# buildfiles/common/images.cmake
+banitsa_image_uses(config)
+
 # buildfiles/aarch64le/images.cmake
 banitsa_image_uses(simple_ifs periscope-qnx qnx-fs-9p)
 banitsa_image_uses(minimal_ifs)
-banitsa_image_uses(config)
 
 banitsa_image_group(minimal minimal_ifs config)
 ```
+
+Settings for an image in `buildfiles/common/` belong in
+`buildfiles/common/images.cmake`. Groups are per architecture, and may include
+common images.
 
 #### Which submodules an image needs
 

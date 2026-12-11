@@ -1,6 +1,7 @@
 ###############################################################################
 #
-# Configuration partition: a QNX6 (Power-Safe) filesystem image
+# Configuration partition: a QNX6 (Power-Safe) filesystem image holding only
+# architecture-independent configuration files (used by every architecture)
 #
 # Built with mkqnx6fsimg -> build/<arch>/images/config.qnx6fs
 #
