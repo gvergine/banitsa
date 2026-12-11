@@ -1,0 +1,60 @@
+###############################################################################
+#
+# Example image built based on minimal configuration from QNX
+#
+# Target: QEMU AArch64 'virt' machine (qemu-system-aarch64 -machine virt)
+#
+###############################################################################
+
+# QEMU loads a raw '-kernel' image on 'virt' at RAM base (0x40000000) + 0x80000
+[image=0x40080000]
+[virtual=aarch64le,raw] boot = {
+    # Use the QEMU 'virt' board startup; it picks up QEMU's generated FDT
+    startup-qemu-virt -v
+    PATH=/proc/boot
+    LD_LIBRARY_PATH=/proc/boot
+    procnto-smp-instr
+}
+
+[+script] startup-script = {
+    display_msg Welcome to QNX OS 8.0! 
+    # These env variables get inherited by all programs which follow
+    SYSNAME=nto
+    TERM=qansi
+    # PL011 UART0 on 'virt': base 0x9000000, SPI 1 (IRQ 33). -F: no HW flow control
+    devc-serpl011 -e -F 0x9000000,33 &
+    reopen /dev/ser1
+    [+session] /bin/sh &
+}
+
+# shared libraries
+/usr/lib/ldqnx-64.so.2=ldqnx-64.so.2
+libc.so
+libfsnotify.so.1
+libgcc_s.so.1
+libm.so
+libsecpol.so.1
+libtracelog.so.1
+libz.so
+
+# tools
+ksh
+pidin
+shutdown
+toybox
+
+# drivers
+devc-serpl011
+
+# links
+[type=link] /bin/sh=/proc/boot/ksh
+[type=link] /tmp=/dev/shmem
+[type=link] cat=toybox
+[type=link] chmod=toybox
+[type=link] dd=toybox
+[type=link] echo=toybox
+[type=link] grep=toybox 
+[type=link] ln=toybox
+[type=link] ls=toybox
+[type=link] rm=toybox
+

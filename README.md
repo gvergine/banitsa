@@ -1,0 +1,256 @@
+# banitsa
+
+Builds QNX 8.0 boot images (IFS) and filesystem images (QNX6 / Power-Safe)
+from the buildfiles in `buildfiles/`, together with the third-party software
+in `third_party/` (git submodules), for a chosen target architecture.
+
+## Requirements
+
+- QNX SDP 8.0, with its environment loaded:
+  `source ~/qnx800/qnxsdp-env.sh` (sets `QNX_HOST` / `QNX_TARGET`)
+- CMake >= 3.21
+- git
+
+## Quick start
+
+```sh
+git clone --recurse-submodules <url> banitsa
+cd banitsa
+# already cloned without submodules?  git submodule update --init --recursive
+
+source ~/qnx800/qnxsdp-env.sh
+cmake --preset aarch64le
+cmake --build --preset aarch64le
+```
+
+The images end up in `build/aarch64le/images/`.
+
+To try `simple_ifs` in QEMU:
+
+```sh
+qemu-system-aarch64 -machine virt -cpu cortex-a57 -m 1G -nographic \
+    -kernel build/aarch64le/images/simple_ifs.ifs
+```
+
+## Architectures
+
+Each architecture has a toolchain file `cmake/qnx8-<arch>.cmake` and a preset
+of the same name in `CMakePresets.json`. Each one builds in its own
+`build/<arch>/` directory, so you can build several architectures from the same
+checkout:
+
+```
+build/<arch>/
+├── third_party/<name>/   build tree of each submodule
+├── stage/<arch>/usr/     where the submodules are installed (bin, lib, include, ...)
+└── images/               the generated *.ifs / *.qnx6
+```
+
+Available presets: `aarch64le`, `x86_64`.
+
+`buildfiles/x86_64/` is still empty, so for now the `x86_64` preset builds
+only the submodules and any buildfiles in `buildfiles/common/`.
+
+### Adding an architecture
+
+1. Copy `cmake/qnx8-aarch64le.cmake` to `cmake/qnx8-<arch>.cmake` and change
+   `CMAKE_SYSTEM_PROCESSOR`, `QNX_PROCESSOR`, `QNX_PROCESSOR_BASE` and the
+   `*_COMPILER_TARGET` values (`qcc -V` lists the available targets).
+2. Add a configure preset and a build preset named `<arch>` to
+   `CMakePresets.json`, the same way as `aarch64le`.
+3. Put that architecture's buildfiles in `buildfiles/<arch>/`.
+
+## Buildfiles
+
+| Location                         | Used for                  |
+|----------------------------------|---------------------------|
+| `buildfiles/common/*.build`      | every architecture        |
+| `buildfiles/<arch>/*.build`      | only that architecture    |
+
+If both folders have a buildfile with the same name, the one in
+`buildfiles/<arch>/` is used.
+
+The file name tells which tool is used:
+
+| File                  | Tool          | Output                    |
+|-----------------------|---------------|---------------------------|
+| `<name>.build`        | `mkifs`       | `images/<name>.ifs`       |
+| `<name>.qnx6.build`   | `mkqnx6fsimg` | `images/<name>.qnx6`      |
+
+Both tools run with these environment variables set:
+
+- `MKIFS_PATH`: the directories in `BANITSA_MKIFS_PATH`, then the standard
+  directories under `build/<arch>/stage`, then the standard directories under
+  `$QNX_TARGET` (`<arch>/sbin`, `<arch>/usr/sbin`, `<arch>/boot/sys`,
+  `<arch>/bin`, `<arch>/usr/bin`, `<arch>/lib`, `<arch>/lib/dll`,
+  `<arch>/usr/lib`). Files installed by the submodules are therefore found by
+  name, the same way as SDP files (for example `hello` or `libfoo.so`).
+- `PROCESSOR` and `PROCESSOR_BASE`: the target architecture.
+
+`mkqnx6fsimg` uses `MKIFS_PATH` only if the buildfile asks for it, so start
+QNX6 buildfiles with:
+
+```
+[search=${MKIFS_PATH}]
+```
+
+### Images for aarch64le
+
+| Buildfile                  | Output             | Contents                                    |
+|----------------------------|--------------------|---------------------------------------------|
+| `simple_ifs.build`         | `simple_ifs.ifs`   | QEMU `virt` boot image, with `periscoped`, `fs-9p` and `libperiscope.so` (not started) |
+| `minimal_ifs.build`        | `minimal_ifs.ifs`  | QEMU `virt` boot image, SDP files only      |
+| `config.qnx6.build`        | `config.qnx6`      | QNX6 filesystem holding `/config.txt`       |
+
+### Build targets
+
+- `images` (built by default): the selected images
+- `image-<name>`: a single image
+- `group-<group>`: the images of a group (see below)
+- `third_party`: build and install all submodules
+- `tp-<name>`: a single submodule
+
+Build a single image (its submodules are built first, see
+[Image settings](#image-settings)):
+
+```sh
+cmake --build --preset aarch64le --target image-simple_ifs   # images/simple_ifs.ifs
+cmake --build --preset aarch64le --target image-minimal_ifs  # images/minimal_ifs.ifs
+cmake --build --preset aarch64le --target image-config       # images/config.qnx6
+```
+
+`--target` accepts several targets:
+`--target image-minimal_ifs image-config`.
+
+### Image settings
+
+Per-image settings go in `buildfiles/<arch>/images.cmake`, or in
+`buildfiles/common/images.cmake` for every architecture. Both files are
+optional.
+
+```cmake
+# buildfiles/aarch64le/images.cmake
+banitsa_image_uses(simple_ifs periscope-qnx qnx-fs-9p)
+banitsa_image_uses(minimal_ifs)
+banitsa_image_uses(config)
+
+banitsa_image_group(minimal minimal_ifs config)
+```
+
+#### Which submodules an image needs
+
+CMake does not read the buildfiles, so it cannot tell which submodules an image
+takes files from. `banitsa_image_uses(<image> [<submodule>...])` tells it:
+
+- `image-<image>` builds and installs only the submodules listed, then makes
+  the image.
+- With no submodules listed (`banitsa_image_uses(config)`), no submodule is
+  built.
+- An image without `banitsa_image_uses()` depends on **every** submodule.
+
+When you add a stage file from a new submodule to a buildfile, add the
+submodule here too. Otherwise a build of that image alone may fail with "Host
+file not available", or use an old copy left in the stage by an earlier build.
+
+These are configure errors:
+
+- an image with no buildfile for the current architecture,
+- a submodule that does not exist,
+- a submodule that is skipped for this architecture (such as `qnx-fs-9p` on
+  `x86_64`),
+- declaring the same image twice.
+
+#### Image groups
+
+`banitsa_image_group(<group> <image>...)` creates the target `group-<group>`,
+which builds exactly those images. The example above creates `group-minimal`,
+which builds `minimal_ifs.ifs` and `config.qnx6` and nothing else:
+
+```sh
+cmake --build --preset aarch64le --target group-minimal
+```
+
+An image can be in several groups. A group that names an image with no
+buildfile for the current architecture is a configure error.
+
+### Options
+
+Pass them with `-D` when configuring, e.g.
+`cmake --preset aarch64le -DBANITSA_IMAGES="simple_ifs"`.
+
+| Variable                 | Default | Meaning                                                |
+|--------------------------|---------|--------------------------------------------------------|
+| `BANITSA_IMAGES`         | (all)   | `;`-separated names of the images built by `images`    |
+| `BANITSA_MKIFS_PATH`     |         | extra host directories searched first (`;`-separated)  |
+| `BANITSA_MKIFS_FLAGS`    |         | extra `mkifs` flags                                    |
+| `BANITSA_MKQNX6FS_FLAGS` |         | extra `mkqnx6fsimg` flags                              |
+| `CMAKE_BUILD_TYPE`       | Release | also used for the submodules                           |
+
+## Third-party submodules
+
+Add a submodule with:
+
+```sh
+git submodule add <url> third_party/<name>
+```
+
+Every folder in `third_party/` is built for the selected architecture:
+
+- it is configured with the same toolchain file as the main project,
+- it is built in `build/<arch>/third_party/<name>`,
+- it is installed with `CMAKE_INSTALL_PREFIX=build/<arch>/stage/<arch>/usr`.
+
+The stage is also added to the CMake find root, so one submodule can
+`find_package()` or `find_library()` another one that was installed before it.
+
+Each submodule's build runs every time it is needed, because CMake cannot see
+changes inside the submodule. If nothing changed, the build does nothing, but
+every image that uses the submodule is made again afterwards. Which images use
+which submodules is set in [Image settings](#image-settings).
+
+### Per-submodule settings
+
+If a submodule needs settings, create `cmake/third_party/<name>.cmake`. It is
+read before the submodule is added, and can set:
+
+```cmake
+# cmake/third_party/foo.cmake
+set(BANITSA_TP_foo_CMAKE_ARGS -DFOO_BUILD_TESTS=OFF -DFOO_SHARED=ON)
+set(BANITSA_TP_foo_DEPENDS bar)   # build third_party/bar first
+# set(BANITSA_TP_foo_SKIP ON)     # do not build it
+```
+
+A submodule that does not use CMake must be built by its own `tp-<name>`
+target, defined in that file. Install it into `${BANITSA_STAGE_PREFIX}`, and
+register it so the images are rebuilt when it changes:
+
+```cmake
+# cmake/third_party/baz.cmake
+ExternalProject_Add(tp-baz
+    SOURCE_DIR        ${BANITSA_THIRD_PARTY_DIR}/baz
+    BUILD_IN_SOURCE   OFF
+    CONFIGURE_COMMAND <SOURCE_DIR>/configure --host=aarch64-unknown-nto-qnx8.0.0
+                      --prefix=${BANITSA_STAGE_PREFIX} CC=${CMAKE_C_COMPILER}
+    BUILD_COMMAND     make
+    INSTALL_COMMAND   make install
+    BUILD_ALWAYS      ON)
+ExternalProject_Get_Property(tp-baz STAMP_DIR)
+banitsa_register_third_party(baz "${STAMP_DIR}/tp-baz-done")
+```
+
+## Layout
+
+```
+CMakeLists.txt          entry point
+CMakePresets.json       one preset per architecture -> build/<arch>
+cmake/
+  qnx8-<arch>.cmake     toolchain files
+  ThirdParty.cmake      builds third_party/* into the stage
+  Images.cmake          turns buildfiles into images
+  third_party/          optional per-submodule settings
+buildfiles/
+  common/               buildfiles for every architecture
+  <arch>/               buildfiles for one architecture
+  */images.cmake        optional image settings (submodules used, groups)
+third_party/            git submodules
+```

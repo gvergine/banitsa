@@ -1,0 +1,14 @@
+###############################################################################
+#
+# Configuration partition: a QNX6 (Power-Safe) filesystem image
+#
+# Built with mkqnx6fsimg -> build/<arch>/images/config.qnx6
+#
+###############################################################################
+
+[search=${MKIFS_PATH}]
+[num_sectors=2048]
+
+[uid=0 gid=0 perms=0644] /config.txt = {
+# banitsa configuration
+}

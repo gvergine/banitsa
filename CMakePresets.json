@@ -1,0 +1,40 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "aarch64le",
+      "displayName": "QNX 8.0 aarch64le",
+      "inherits": "base",
+      "toolchainFile": "${sourceDir}/cmake/qnx8-aarch64le.cmake"
+    },
+    {
+      "name": "x86_64",
+      "displayName": "QNX 8.0 x86_64",
+      "inherits": "base",
+      "toolchainFile": "${sourceDir}/cmake/qnx8-x86_64.cmake"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "aarch64le",
+      "configurePreset": "aarch64le"
+    },
+    {
+      "name": "x86_64",
+      "configurePreset": "x86_64"
+    }
+  ]
+}
