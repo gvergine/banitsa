@@ -43,7 +43,7 @@ checkout:
 build/<arch>/
 ├── third_party/<name>/   build tree of each submodule
 ├── stage/<arch>/usr/     where the submodules are installed (bin, lib, include, ...)
-└── images/               the generated *.ifs / *.qnx6
+└── images/               the generated *.ifs / *.qnx6fs
 ```
 
 Available presets: `aarch64le`, `x86_64`.
@@ -67,15 +67,28 @@ only the submodules and any buildfiles in `buildfiles/common/`.
 | `buildfiles/common/*.build`      | every architecture        |
 | `buildfiles/<arch>/*.build`      | only that architecture    |
 
-If both folders have a buildfile with the same name, the one in
-`buildfiles/<arch>/` is used.
+Every buildfile must be named `<name>.ifs.build` or `<name>.qnx6fs.build`.
+The suffix chooses the tool, and `<name>` is the image name, used in target
+names such as `image-<name>`:
 
-The file name tells which tool is used:
+| File                    | Tool          | Output                    |
+|-------------------------|---------------|---------------------------|
+| `<name>.ifs.build`      | `mkifs`       | `images/<name>.ifs`       |
+| `<name>.qnx6fs.build`   | `mkqnx6fsimg` | `images/<name>.qnx6fs`    |
 
-| File                  | Tool          | Output                    |
-|-----------------------|---------------|---------------------------|
-| `<name>.build`        | `mkifs`       | `images/<name>.ifs`       |
-| `<name>.qnx6.build`   | `mkqnx6fsimg` | `images/<name>.qnx6`      |
+`<name>` may contain only letters, digits, `_` and `-`.
+
+These are configure errors, so a buildfile is never ignored or silently
+replaced:
+
+- a `*.build` file with any other name, such as `config.build`,
+- two buildfiles in the same folder with the same `<name>`, such as
+  `config.ifs.build` and `config.qnx6fs.build`,
+- a `buildfiles/<arch>/` buildfile with the same `<name>` as a
+  `buildfiles/common/` one, but a different suffix.
+
+If both folders have a buildfile with exactly the same file name, the one in
+`buildfiles/<arch>/` replaces the common one for that architecture.
 
 Both tools run with these environment variables set:
 
@@ -98,9 +111,9 @@ QNX6 buildfiles with:
 
 | Buildfile                  | Output             | Contents                                    |
 |----------------------------|--------------------|---------------------------------------------|
-| `simple_ifs.build`         | `simple_ifs.ifs`   | QEMU `virt` boot image, with `periscoped`, `fs-9p` and `libperiscope.so` (not started) |
-| `minimal_ifs.build`        | `minimal_ifs.ifs`  | QEMU `virt` boot image, SDP files only      |
-| `config.qnx6.build`        | `config.qnx6`      | QNX6 filesystem holding `/config.txt`       |
+| `simple_ifs.ifs.build`     | `simple_ifs.ifs`   | QEMU `virt` boot image, with `periscoped`, `fs-9p` and `libperiscope.so` (not started) |
+| `minimal_ifs.ifs.build`    | `minimal_ifs.ifs`  | QEMU `virt` boot image, SDP files only      |
+| `config.qnx6fs.build`      | `config.qnx6fs`    | QNX6 filesystem holding `/config.txt`       |
 
 ### Build targets
 
@@ -116,7 +129,7 @@ Build a single image (its submodules are built first, see
 ```sh
 cmake --build --preset aarch64le --target image-simple_ifs   # images/simple_ifs.ifs
 cmake --build --preset aarch64le --target image-minimal_ifs  # images/minimal_ifs.ifs
-cmake --build --preset aarch64le --target image-config       # images/config.qnx6
+cmake --build --preset aarch64le --target image-config       # images/config.qnx6fs
 ```
 
 `--target` accepts several targets:
@@ -164,7 +177,7 @@ These are configure errors:
 
 `banitsa_image_group(<group> <image>...)` creates the target `group-<group>`,
 which builds exactly those images. The example above creates `group-minimal`,
-which builds `minimal_ifs.ifs` and `config.qnx6` and nothing else:
+which builds `minimal_ifs.ifs` and `config.qnx6fs` and nothing else:
 
 ```sh
 cmake --build --preset aarch64le --target group-minimal

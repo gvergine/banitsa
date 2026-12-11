@@ -1,10 +1,10 @@
 # Turn buildfiles into images.
 #
-#   buildfiles/common/<name>.build              -> mkifs        -> images/<name>.ifs
-#   buildfiles/<QNX_PROCESSOR>/<name>.build     -> mkifs        -> images/<name>.ifs
-#   buildfiles/.../<name>.qnx6.build            -> mkqnx6fsimg  -> images/<name>.qnx6
+#   buildfiles/{common,<QNX_PROCESSOR>}/<name>.ifs.build     -> mkifs       -> images/<name>.ifs
+#   buildfiles/{common,<QNX_PROCESSOR>}/<name>.qnx6fs.build  -> mkqnx6fsimg -> images/<name>.qnx6fs
 #
-# An arch-specific buildfile wins over a common one with the same name.
+# Any other *.build file is an error. An arch-specific buildfile replaces a
+# common one with the same file name.
 # Each image gets a target "image-<name>"; the "images" target (part of ALL)
 # builds the ones selected by BANITSA_IMAGES (all of them when empty).
 #
@@ -13,7 +13,7 @@
 # honours it if the buildfile contains [search=${MKIFS_PATH}].
 
 set(BANITSA_IMAGES "" CACHE STRING
-    "Semicolon-separated buildfile names (without extension) to build; empty = all")
+    "Semicolon-separated image names to build (buildfile name without .ifs.build/.qnx6fs.build); empty = all")
 set(BANITSA_MKIFS_PATH "" CACHE STRING
     "Extra host directories searched first by mkifs/mkqnx6fsimg (;-separated)")
 set(BANITSA_MKIFS_FLAGS "" CACHE STRING "Extra flags passed to mkifs")
@@ -46,18 +46,42 @@ set(_image_env
     "QNX_HOST=${QNX_HOST}")
 
 # Collect buildfiles: common first, so arch-specific ones override them.
+# Every *.build file must be <name>.ifs.build or <name>.qnx6fs.build, and
+# <name> must be unique: a name clash is an error, never a silent override,
+# except for the documented case of an arch-specific buildfile replacing a
+# common one of the same kind.
 set(_buildfiles_root "${PROJECT_SOURCE_DIR}/buildfiles")
 set(_names "")
 foreach(dir IN ITEMS common ${QNX_PROCESSOR})
     file(GLOB _found CONFIGURE_DEPENDS "${_buildfiles_root}/${dir}/*.build")
+    list(SORT _found)
+    set(_names_in_dir "")
     foreach(bf IN LISTS _found)
         get_filename_component(fname "${bf}" NAME)
-        if(fname MATCHES "^(.+)\\.qnx6\\.build$")
-            set(kind qnx6)
-        elseif(fname MATCHES "^(.+)\\.build$")
-            set(kind ifs)
+        file(RELATIVE_PATH bf_rel "${PROJECT_SOURCE_DIR}" "${bf}")
+        if(NOT fname MATCHES "^(.+)\\.(ifs|qnx6fs)\\.build$")
+            message(FATAL_ERROR "${bf_rel}: buildfiles must be named "
+                "<name>.ifs.build (mkifs) or <name>.qnx6fs.build (mkqnx6fsimg)")
         endif()
         set(name "${CMAKE_MATCH_1}")
+        set(kind "${CMAKE_MATCH_2}")
+        if(NOT name MATCHES "^[A-Za-z0-9_-]+$")
+            message(FATAL_ERROR "${bf_rel}: image name '${name}' may only "
+                "contain letters, digits, '_' and '-'")
+        endif()
+
+        if(name IN_LIST _names_in_dir)
+            file(RELATIVE_PATH other "${PROJECT_SOURCE_DIR}" "${_bf_${name}}")
+            message(FATAL_ERROR "${bf_rel} and ${other} both define image "
+                "'${name}': rename one of them")
+        endif()
+        if(name IN_LIST _names AND NOT kind STREQUAL _kind_${name})
+            file(RELATIVE_PATH other "${PROJECT_SOURCE_DIR}" "${_bf_${name}}")
+            message(FATAL_ERROR "${bf_rel} would replace ${other}, but they "
+                "make different kinds of image: rename one of them")
+        endif()
+
+        list(APPEND _names_in_dir "${name}")
         list(APPEND _names "${name}")
         set(_bf_${name} "${bf}")
         set(_kind_${name} "${kind}")
@@ -155,11 +179,11 @@ foreach(name IN LISTS _names)
     set(bf "${_bf_${name}}")
     file(RELATIVE_PATH bf_rel "${PROJECT_SOURCE_DIR}" "${bf}")
 
-    if(_kind_${name} STREQUAL "qnx6")
+    if(_kind_${name} STREQUAL "qnx6fs")
         if(NOT MKQNX6FSIMG_EXECUTABLE)
             message(FATAL_ERROR "mkqnx6fsimg not found, needed by ${bf_rel}")
         endif()
-        set(out "${BANITSA_IMAGE_DIR}/${name}.qnx6")
+        set(out "${BANITSA_IMAGE_DIR}/${name}.qnx6fs")
         set(cmd "${MKQNX6FSIMG_EXECUTABLE}" ${BANITSA_MKQNX6FS_FLAGS} "${bf}" "${out}")
     else()
         set(out "${BANITSA_IMAGE_DIR}/${name}.ifs")
