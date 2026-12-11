@@ -179,6 +179,8 @@ openssl-3 tags=*
 # qnot (started above, after the network)
 [perms=0755] /usr/sbin/qnotd=qnotd
 /lib/dll/qnot-tcp.so=qnot-tcp.so
+# test resource manager, not started: qnot-testrm &
+[perms=0755] /usr/sbin/qnot-testrm=qnot-testrm
 
 
 [perms=0755] /usr/bin/setup_network.sh = {
