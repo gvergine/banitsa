@@ -218,6 +218,14 @@ openssl-3 tags=*
 # qnot (started above, after the network)
 [perms=0755] /usr/sbin/qnotd=qnotd
 [perms=0755] /usr/sbin/qnot-agent=qnot-agent
+# what other nodes may do: everything. Only for tests, as each node can be root here
+[perms=0644] /etc/qnot.conf = {
+node *
+    allow rw /
+    map uid=0 to 0:0
+    map any same
+    run
+}
 /lib/dll/qnot-tcp.so=qnot-tcp.so
 # runs a command on another node: qnot-on node2 pidin
 [perms=0755] /usr/bin/qnot-on=qnot-on
