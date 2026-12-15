@@ -198,6 +198,7 @@ openssl-3 tags=*
 [perms=0755] /usr/sbin/qnot-agent=qnot-agent
 # what other nodes may do: everything. Only for tests, as each node can be root here
 [perms=0644] /etc/qnot.conf = {
+insecure
 node *
     allow rw /
     map uid=0 to 0:0
