@@ -68,7 +68,9 @@
 
     /usr/bin/setup_network.sh
 
-    # qnot: /net lists the other nodes (logs peers on the console)
+    # qnot logs to slogger2; slog2info shows it on the console
+    slog2info -w -b qnotd -b qnot-agent &
+    # qnot: /net lists the other nodes
     /usr/sbin/qnotd -o if=vtnet0 &
 
     [+session] /bin/sh &
